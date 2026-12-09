@@ -1,4 +1,15 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+
+# Generous bounding box around the Kathmandu Valley. Writes outside this area
+# are almost certainly typos, so reject them rather than silently storing bad
+# coordinates.
+KTM_LAT_MIN, KTM_LAT_MAX = 27.4, 27.9
+KTM_LNG_MIN, KTM_LNG_MAX = 85.0, 85.7
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=200)
 
 
 class StopOut(BaseModel):
@@ -8,21 +19,36 @@ class StopOut(BaseModel):
     lng: float
     is_interchange: bool
     is_major_stop: bool
+    congestion_score: float = 0.0
+    congestion_loss: float = 0.0
 
 
 class StopCreateRequest(BaseModel):
-    stop_name: str
-    lat: float
-    lng: float
+    stop_name: str = Field(min_length=1, max_length=200)
+    lat: float = Field(ge=KTM_LAT_MIN, le=KTM_LAT_MAX)
+    lng: float = Field(ge=KTM_LNG_MIN, le=KTM_LNG_MAX)
     is_interchange: bool = False
     is_major_stop: bool = False
 
+    @field_validator("stop_name")
+    @classmethod
+    def validate_stop_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Stop name cannot be empty")
+        return value
+
 class StopUpdateRequest(BaseModel):
-    lat: float
-    lng: float
+    lat: float = Field(ge=KTM_LAT_MIN, le=KTM_LAT_MAX)
+    lng: float = Field(ge=KTM_LNG_MIN, le=KTM_LNG_MAX)
+
+class RouteCreateRequest(BaseModel):
+    route_name: str = Field(min_length=1, max_length=200)
+
 
 class RouteStopsUpdateRequest(BaseModel):
-    stop_ids: list[str]
+    # A route needs at least an origin and a destination.
+    stop_ids: list[str] = Field(min_length=2)
 
 class RouteLegOut(BaseModel):
     route_id: str
@@ -35,6 +61,7 @@ class RouteLegOut(BaseModel):
     # that server-side to avoid coupling the API's response time to a
     # third-party routing service's latency/rate limits.
     path: list[tuple[float, float]]  # [(lat, lng), ...]
+    stop_scores: list[float] = []
 
 
 class RouteSearchResult(BaseModel):
@@ -56,8 +83,8 @@ class RouteSummaryOut(BaseModel):
     vehicle_type: str
     total_stops: int
     approx_distance_km: float | None
-    start_stop_id: str
-    end_stop_id: str
+    start_stop_id: str | None = None
+    end_stop_id: str | None = None
 
 
 class RouteDetailOut(RouteSummaryOut):

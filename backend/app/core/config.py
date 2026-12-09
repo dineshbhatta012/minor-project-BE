@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg2://ktm_bus:ktm_bus@localhost:5433/ktm_bus"
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Admin credentials are read from the environment only. Leave these empty
+    # to disable admin login entirely rather than falling back to a default.
+    admin_user: str = ""
+    admin_password: str = ""
+
     # Processed CSV backing the stops table. Updated (alongside the DB) when
     # a stop's coordinates are changed via PATCH /stops/{stop_id} so the
     # change survives a fresh DB import. Relative to the repo root.

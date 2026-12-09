@@ -22,6 +22,8 @@ Spin up the PostGIS database container from the repository root:
 docker compose up -d db
 ```
 *Note: The schema is automatically applied on the first run. To wipe and recreate the database, run `docker compose down -v`.*
+Existing databases need the draft-route migration once:
+`psql -d ktm_bus -f backend/db_init/02_route_drafts.sql`
 
 ### 2. Backend Setup (FastAPI)
 
@@ -33,7 +35,13 @@ cd backend
 # Create and activate virtual environment
 python -m venv venv
 # On Windows:
+  
+
+
 venv\Scripts\activate
+
+
+
 # On macOS/Linux:
 source venv/bin/activate
 
@@ -52,7 +60,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 - **Interactive Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
-
+.........
 ### 3. Frontend Setup (Next.js)
 
 Navigate to the `frontend` folder and configure React:
