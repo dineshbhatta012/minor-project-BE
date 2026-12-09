@@ -22,14 +22,16 @@ From the repository root:
 docker compose up -d db
 ```
 
-The schema is applied automatically on the first run. To wipe and recreate the database, run `docker compose down -v`.
-For an existing database, apply the draft-route migration once:
+On a fresh database the schema is applied automatically. To wipe and recreate the database, run `docker compose down -v`.
+The draft-route migration `backend/db_init/02_route_drafts.sql` also runs automatically on a fresh database. The command below is only needed for databases created before draft routes were supported:
 
 ```bash
 psql -d ktm_bus -f backend/db_init/02_route_drafts.sql
 ```
 
 ### 2. Backend (FastAPI)
+
+From the repository root:
 
 ```bash
 cd backend
@@ -57,6 +59,8 @@ uvicorn app.main:app --reload --port 8000
 - Health check: http://localhost:8000/health
 
 ### 3. Frontend (Next.js)
+
+From the repository root, in a new terminal (the API keeps the previous one busy):
 
 ```bash
 cd frontend
