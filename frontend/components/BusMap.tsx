@@ -1,7 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { RouteSearchResult, Stop } from "@/types/route";
@@ -34,21 +33,6 @@ function makeBusStopIcon(size: number, borderColor: string): L.DivIcon {
     iconSize: [outer, outer],
     iconAnchor: [outer / 2, outer / 2],
     tooltipAnchor: [0, -outer / 2],
-  });
-}
-
-// A small circular handle rendered on polyline midpoints in edit-route mode.
-function makeWaypointHandle(color: string, isExisting = false, isSelected = false): L.DivIcon {
-  const size = isExisting ? (isSelected ? 16 : 14) : 10;
-  const ring = isExisting ? 3 : 2;
-  const outer = size + ring * 2;
-  const bg = isSelected ? "#777776" : color;
-  const borderCol = isSelected ? "#ECECEB" : "#fff";
-  return L.divIcon({
-    html: `<div style="width:${outer}px;height:${outer}px;border-radius:50%;background:${bg};border:${ring}px solid ${borderCol};box-shadow:0 1px 4px rgba(0,0,0,0.5);${isExisting && !isSelected ? 'cursor:grab;' : 'cursor:pointer;'}"></div>`,
-    className: "",
-    iconSize: [outer, outer],
-    iconAnchor: [outer / 2, outer / 2],
   });
 }
 
@@ -96,20 +80,6 @@ function findStop(lat: number, lng: number, stops: Stop[]): Stop | undefined {
   return best && Math.sqrt(bestDist) < 0.0001 ? best : undefined;
 }
 
-// Compute the geographic midpoint between two [lat,lng] coordinates.
-function midpoint(a: [number, number], b: [number, number]): [number, number] {
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-}
-
-// ─── Waypoint state per leg ───────────────────────────────────────────────────
-// In edit-route mode we track user-placed waypoints for each leg independently.
-// A waypoint is a [lat,lng] tuple manually inserted by dragging.
-
-export interface LegWaypoints {
-  legIndex: number;
-  waypoints: [number, number][];
-}
-
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface BusMapProps {
@@ -126,14 +96,6 @@ interface BusMapProps {
   onSelectStopForEdit?: (stop: Stop) => void;
   editingStop?: Stop | null;
   onStopDragged?: (stop: Stop, lat: number, lng: number) => void;
-  place?: Place | null;
-  // Edit-route mode
-  editRouteMode?: boolean;
-  legWaypoints?: LegWaypoints[];        // current waypoints per leg
-  onWaypointChange?: (legIndex: number, waypoints: [number, number][]) => void;
-  waypointDeleteMode?: boolean;
-  selectedWaypoints?: { legIndex: number; wpIndex: number }[];
-  onWaypointSelectToggle?: (legIndex: number, wpIndex: number) => void;
   // Add stop mode
   addStopMode?: boolean;
   onMapClickForAddStop?: (lat: number, lng: number) => void;
@@ -151,7 +113,7 @@ function FitBoundsIfNotEditing({ result, editStopMode }: { result?: RouteSearchR
     if (points.length > 0) {
       map.fitBounds(L.latLngBounds(points.map(([lat, lng]) => [lat, lng])));
     }
-  }, [result, map]);
+  }, [result, editStopMode, map]);
   return null;
 }
 
@@ -167,7 +129,7 @@ function FlyToEditingStop({ editingStop }: { editingStop?: Stop | null }) {
 }
 
 // Flies the map to a target point whenever it changes (e.g. after picking
-// "Your location" or searching for a place).
+// "Your location").
 function FlyTo({ target, zoom = 16 }: { target?: [number, number] | null; zoom?: number }) {
   const map = useMap();
   useEffect(() => {
@@ -175,20 +137,6 @@ function FlyTo({ target, zoom = 16 }: { target?: [number, number] | null; zoom?:
       map.flyTo(target, zoom, { duration: 1.2 });
     }
   }, [target, zoom, map]);
-  return null;
-}
-
-// Disables map dragging while we are dragging a waypoint handle so the
-// underlying map doesn't pan at the same time.
-function MapDragController({ disabled }: { disabled: boolean }) {
-  const map = useMap();
-  useEffect(() => {
-    if (disabled) {
-      map.dragging.disable();
-    } else {
-      map.dragging.enable();
-    }
-  }, [disabled, map]);
   return null;
 }
 
@@ -209,222 +157,6 @@ function MapClickHandler({
   return null;
 }
 
-// ─── Waypoint context menu ────────────────────────────────────────────────────
-
-interface WaypointContextMenuProps {
-  x: number;
-  y: number;
-  onDelete: () => void;
-  onClose: () => void;
-}
-
-function WaypointContextMenu({ x, y, onDelete, onClose }: WaypointContextMenuProps) {
-  // Dismiss on outside click
-  useEffect(() => {
-    const handler = () => onClose();
-    window.addEventListener("click", handler, { once: true });
-    return () => window.removeEventListener("click", handler);
-  }, [onClose]);
-
-  const menu = (
-    <div
-      style={{
-        position: "fixed",
-        top: y,
-        left: x,
-        zIndex: 9999,
-        background: "linear-gradient(135deg, #ECECEB 0%, #DEDEDD 100%)",
-        border: "1px solid #C4C4C3",
-        borderRadius: 8,
-        boxShadow: "0 4px 16px rgba(0,0,0,0.45)",
-        minWidth: 160,
-        overflow: "hidden",
-        userSelect: "none",
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div
-        style={{
-          padding: "6px 10px",
-          fontSize: 11,
-          color: "#000000",
-          borderBottom: "1px solid #C4C4C3",
-          letterSpacing: "0.05em",
-          textTransform: "uppercase",
-        }}
-      >
-        Waypoint
-      </div>
-      <button
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          width: "100%",
-          padding: "9px 14px",
-          background: "transparent",
-          border: "none",
-          color: "#000000",
-          fontSize: 13,
-          cursor: "pointer",
-          textAlign: "left",
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = "#C4C4C355")}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-        onClick={() => { onDelete(); onClose(); }}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="3 6 5 6 21 6" />
-          <path d="M19 6l-1 14H6L5 6" />
-          <path d="M10 11v6M14 11v6" />
-          <path d="M9 6V4h6v2" />
-        </svg>
-        Delete waypoint
-      </button>
-    </div>
-  );
-
-  return typeof document !== "undefined" ? createPortal(menu, document.body) : null;
-}
-
-// ─── Waypoint handles rendered on a single leg ────────────────────────────────
-
-interface LegRouteEditorProps {
-  legIndex: number;
-  path: [number, number][];        // current (OSRM-enriched) displayed path
-  color: string;
-  waypoints: [number, number][];   // user-placed waypoints for this leg
-  onWaypointChange: (legIndex: number, waypoints: [number, number][]) => void;
-  onDragging: (dragging: boolean) => void;
-  waypointDeleteMode?: boolean;
-  selectedWaypoints?: number[];
-  onWaypointSelectToggle?: (legIndex: number, wpIndex: number) => void;
-}
-
-function LegRouteEditor({
-  legIndex,
-  path,
-  color,
-  waypoints,
-  onWaypointChange,
-  onDragging,
-  waypointDeleteMode = false,
-  selectedWaypoints = [],
-  onWaypointSelectToggle,
-}: LegRouteEditorProps) {
-  // Context menu state: null = hidden; otherwise {x,y,wi} of the right-clicked waypoint.
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; wi: number } | null>(null);
-
-  // We show a midpoint "ghost handle" between every consecutive pair in the
-  // displayed path (which may have hundreds of points from OSRM).
-  // To avoid rendering thousands of markers we sample: show one handle per
-  // segment of the *stop-to-stop* sub-path. Since stopCoords are in the
-  // parent we use the full path but only draw handles every ~N points.
-  const SAMPLE_STEP = Math.max(1, Math.floor(path.length / 20)); // ~20 handles max
-
-  const ghostHandles: [number, number][] = [];
-  for (let i = 0; i + SAMPLE_STEP < path.length; i += SAMPLE_STEP) {
-    ghostHandles.push(midpoint(path[i], path[i + SAMPLE_STEP]));
-  }
-
-  const ghostIcon = makeWaypointHandle(color, false);
-
-  return (
-    <>
-      {/* Context menu (portal) — shown after right-clicking a waypoint */}
-      {ctxMenu && !waypointDeleteMode && (
-        <WaypointContextMenu
-          x={ctxMenu.x}
-          y={ctxMenu.y}
-          onDelete={() => onWaypointChange(legIndex, waypoints.filter((_, idx) => idx !== ctxMenu.wi))}
-          onClose={() => setCtxMenu(null)}
-        />
-      )}
-
-      {/* Ghost midpoint handles — drag to insert a new waypoint */}
-      {!waypointDeleteMode && ghostHandles.map((pos, hi) => (
-        <Marker
-          key={`ghost-${legIndex}-${hi}`}
-          position={pos}
-          icon={ghostIcon}
-          draggable
-          eventHandlers={{
-            dragstart: () => onDragging(true),
-            dragend: (e) => {
-              onDragging(false);
-              const latlng = (e.target as L.Marker).getLatLng();
-              const newWp: [number, number] = [latlng.lat, latlng.lng];
-              // Insert the waypoint in geographic order: find the segment of
-              // the current path closest to the drag-end point and insert
-              // after the nearest existing waypoint anchor.
-              onWaypointChange(legIndex, [...waypoints, newWp]);
-            },
-          }}
-        >
-          <Tooltip direction="top" offset={[0, -6]} opacity={0.85}>
-            <span className="text-xs">Drag to reroute</span>
-          </Tooltip>
-        </Marker>
-      ))}
-
-      {/* Existing user-placed waypoints — draggable to reposition */}
-      {waypoints.map((wp, wi) => {
-        const isSelected = selectedWaypoints.includes(wi);
-        const existingIcon = makeWaypointHandle(color, true, isSelected);
-
-        return (
-          <Marker
-            key={`wp-${legIndex}-${wi}`}
-            position={wp}
-            icon={existingIcon}
-            draggable={!waypointDeleteMode}
-            eventHandlers={{
-              click: () => {
-                if (waypointDeleteMode) {
-                  onWaypointSelectToggle?.(legIndex, wi);
-                }
-              },
-              dragstart: () => {
-                if (!waypointDeleteMode) onDragging(true);
-              },
-              dragend: (e) => {
-                if (waypointDeleteMode) return;
-                onDragging(false);
-                const latlng = (e.target as L.Marker).getLatLng();
-                const updated = waypoints.map((w, idx) =>
-                  idx === wi ? ([latlng.lat, latlng.lng] as [number, number]) : w
-                );
-                onWaypointChange(legIndex, updated);
-              },
-              dblclick: () => {
-                if (waypointDeleteMode) return;
-                // Double-click still removes the waypoint
-                onWaypointChange(legIndex, waypoints.filter((_, idx) => idx !== wi));
-              },
-              contextmenu: (e) => {
-                if (waypointDeleteMode) return;
-                // Right-click: show the delete context menu
-                const domEvent = (e as unknown as { originalEvent: MouseEvent }).originalEvent;
-                domEvent.preventDefault();
-                domEvent.stopPropagation();
-                setCtxMenu({ x: domEvent.clientX, y: domEvent.clientY, wi });
-              },
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -8]} opacity={0.85}>
-              <span className="text-xs">
-                {waypointDeleteMode 
-                  ? (isSelected ? "Click to deselect" : "Click to select for deletion")
-                  : "Drag to move · right-click to delete"}
-              </span>
-            </Tooltip>
-          </Marker>
-        );
-      })}
-    </>
-  );
-}
-
 // ─── Main BusMap component ────────────────────────────────────────────────────
 
 export default function BusMap({
@@ -441,31 +173,12 @@ export default function BusMap({
   onSelectStopForEdit,
   editingStop,
   onStopDragged,
-  place,
-  editRouteMode = false,
-  legWaypoints = [],
-  onWaypointChange,
-  waypointDeleteMode = false,
-  selectedWaypoints = [],
-  onWaypointSelectToggle,
   addStopMode = false,
   onMapClickForAddStop,
 }: BusMapProps) {
   const selecting = mapSelectionMode !== null || editStopMode === true;
   const originStop = stops.find((s) => s.stop_name === originName);
   const destinationStop = stops.find((s) => s.stop_name === destinationName);
-
-  // Track whether the user is currently dragging a waypoint handle so we can
-  // disable map panning during the drag.
-  const draggingWaypoint = useRef(false);
-
-  const handleDragging = useCallback((d: boolean) => {
-    draggingWaypoint.current = d;
-  }, []);
-
-  function getWaypointsForLeg(legIndex: number): [number, number][] {
-    return legWaypoints.find((lw) => lw.legIndex === legIndex)?.waypoints ?? [];
-  }
 
   function pickIcon(stop: Stop) {
     if (stop.stop_id === focusStop?.stop_id) return BUS_ICON_NEAREST;
@@ -535,18 +248,6 @@ export default function BusMap({
 
       <FlyTo target={focusStop ? [focusStop.lat, focusStop.lng] : null} />
 
-      {/* Searched place pin */}
-      {place && (
-        <FlyTo target={[place.lat, place.lng]} zoom={16} />
-      )}
-      {place && (
-        <Marker position={[place.lat, place.lng]} icon={PLACE_PIN_ICON}>
-          <Tooltip direction="top" offset={[0, -30]} opacity={0.9}>
-            <span className="font-medium text-xs">{place.name}</span>
-          </Tooltip>
-        </Marker>
-      )}
-
       {/* Walking path from your location to the nearest stop (thin, dotted) */}
       {walkPath && walkPath.length >= 2 && (
         <Polyline
@@ -609,7 +310,6 @@ export default function BusMap({
           // Use original stop coordinates for markers (falls back to path
           // when stopCoords hasn't been set, e.g. before OSRM enrichment).
           const markerCoords = leg.stopCoords ?? leg.path;
-          const wps = getWaypointsForLeg(i);
 
           return (
             <Fragment key={`${leg.route_id}-${i}`}>
@@ -664,25 +364,6 @@ export default function BusMap({
                   weight: 7,
                   opacity: 0.9 
                 }}
-              />
-            )}
-
-            {/* Draggable waypoint handles — only in edit-route mode */}
-            {editRouteMode && onWaypointChange && (
-              <LegRouteEditor
-                legIndex={i}
-                path={leg.path}
-                color={borderColor}
-                waypoints={wps}
-                onWaypointChange={onWaypointChange}
-                onDragging={handleDragging}
-                waypointDeleteMode={waypointDeleteMode}
-                selectedWaypoints={
-                  selectedWaypoints
-                    ?.filter((sw) => sw.legIndex === i)
-                    .map((sw) => sw.wpIndex)
-                }
-                onWaypointSelectToggle={onWaypointSelectToggle}
               />
             )}
 

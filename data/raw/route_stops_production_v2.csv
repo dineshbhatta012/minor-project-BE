@@ -1105,13 +1105,16 @@ R3218289,S0017,7,Tinkune Stop
 R3218289,S0097,8,Maitighar
 R3218289,S0185,9,Thapathali
 R3218289,S0063,10,Kupondole stop
-R3218289,S0116,11,Damkal
-R3218289,S0103,12,Jawlakhel Stop
-R3218289,S_423,13,Ekantakuna north
-R3218289,S0258,14,Nakkhu (bus stop)
-R3218289,S0247,15,Bhaisepati
-R3218289,S0179,16,Khokana
-R3218289,S0242,17,Bungamati
+R3218289,S0283,11,Nabil Bank
+R3218289,S0284,12,Harihar Bhawan/ Krishna galli
+R3218289,S0116,13,Damkal
+R3218289,S_424,14,jawlakhel west
+R3218289,S_423,15,Ekantakuna north
+R3218289,S0214,16,Ekantakuna
+R3218289,S0258,17,Nakkhu (bus stop)
+R3218289,S0247,18,Bhaisepati
+R3218289,S0179,19,Khokana
+R3218289,S0242,20,Bungamati
 R3229256,S0135,1,Jorpati
 R3229256,S0026,2,Boudha
 R3229256,S0195,3,Chabahil चाबाहील
@@ -1413,14 +1416,15 @@ R-NY-03,S_419,10,ekanta kuna west
 R-NY-03,S0103,11,Jawlakhel Stop
 R-NY-03,S0234,12,Pulchowk
 R-NY-03,S0237,13,Harihar Bhawan
-R-NY-03,S0063,14,Kupondole stop
-R-NY-03,S_411,15,Thapathali College
-R-NY-03,S_406,16,bizulibazar pul
-R-NY-03,S0069,17,Naya Baneshwor Tampoo Station
-R-NY-03,S0127,18,Shantinagar Stop
-R-NY-03,S0107,19,Koteshwor Stop
-R-NY-03,S_415,20,JADIBUTI
-R-NY-03,S0372,21,Pepsicola
+R-NY-03,S_426,14,Nabil bank west stop
+R-NY-03,S0063,15,Kupondole stop
+R-NY-03,S_411,16,Thapathali College
+R-NY-03,S_406,17,bizulibazar pul
+R-NY-03,S0069,18,Naya Baneshwor Tampoo Station
+R-NY-03,S0127,19,Shantinagar Stop
+R-NY-03,S0107,20,Koteshwor Stop
+R-NY-03,S_415,21,JADIBUTI
+R-NY-03,S0372,22,Pepsicola
 R-NY-04,S0373,1,Babachowk
 R-NY-04,S0374,2,Gothatar Height/Tarigaon
 R-NY-04,S0375,3,Gothatar Chowk

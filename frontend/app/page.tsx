@@ -15,7 +15,6 @@ import {
   createStop,
   createRoute,
   adminLogin,
-  adminLogout,
 } from "@/lib/api";
 import { enrichRouteWithRoadGeometry, getRoadPath } from "@/lib/osrm";
 import { haversineMeters } from "@/lib/geo";
@@ -117,9 +116,6 @@ export default function Home() {
 
   function handleModeSwitch() {
     if (isAdmin) {
-      // Clear the server session/cookie when switching back to user mode.
-      // If the request fails, the local UI still returns to user mode.
-      void adminLogout().catch(() => undefined);
       setMode("user");
       if (activeTab === "edit") setActiveTab("navigate");
       setEditStopMode(false);
