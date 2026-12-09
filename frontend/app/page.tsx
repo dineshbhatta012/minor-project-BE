@@ -14,6 +14,8 @@ import {
   updateRouteStops,
   createStop,
   createRoute,
+  adminLogin,
+  adminLogout,
 } from "@/lib/api";
 import { enrichRouteWithRoadGeometry, getRoadPath } from "@/lib/osrm";
 import { haversineMeters } from "@/lib/geo";
@@ -115,6 +117,9 @@ export default function Home() {
 
   function handleModeSwitch() {
     if (isAdmin) {
+      // Clear the server session/cookie when switching back to user mode.
+      // If the request fails, the local UI still returns to user mode.
+      void adminLogout().catch(() => undefined);
       setMode("user");
       if (activeTab === "edit") setActiveTab("navigate");
       setEditStopMode(false);
@@ -129,15 +134,18 @@ export default function Home() {
     setShowAdminLogin(true);
   }
 
-  function handleAdminLogin(e: React.FormEvent<HTMLFormElement>) {
+  // Credentials are verified by the backend; nothing secret lives in this file.
+  async function handleAdminLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (adminUsername === "dinesh012" && adminPassword === "1914") {
+    try {
+      await adminLogin(adminUsername, adminPassword);
       setMode("admin");
       setShowAdminLogin(false);
       setAdminUsername("");
       setAdminPassword("");
       setAdminLoginError(null);
-    } else {
+    } catch {
+      setAdminPassword("");
       setAdminLoginError("Invalid username or password.");
     }
   }

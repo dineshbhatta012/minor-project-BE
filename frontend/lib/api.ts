@@ -44,6 +44,7 @@ export async function updateStopCoordinates(
   const res = await fetch(`${API_URL}/stops/${encodeURIComponent(stopId)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({ lat, lng }),
   });
   if (!res.ok) throw new Error(`Failed to update stop (${res.status})`);
@@ -56,7 +57,7 @@ export async function removeStopFromRoute(
 ): Promise<RouteDetail> {
   const res = await fetch(
     `${API_URL}/routes/${encodeURIComponent(routeId)}/stops/${sequenceNo}`,
-    { method: "DELETE" }
+    { method: "DELETE", credentials: "include" }
   );
   if (!res.ok) throw new Error(`Failed to remove stop from route (${res.status})`);
   return res.json();
@@ -69,6 +70,7 @@ export async function updateRouteStops(
   const res = await fetch(`${API_URL}/routes/${encodeURIComponent(routeId)}/stops`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({ stop_ids: stopIds }),
   });
   if (!res.ok) throw new Error(`Failed to update route stops (${res.status})`);
@@ -85,6 +87,7 @@ export async function createStop(payload: {
   const res = await fetch(`${API_URL}/stops`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`Failed to create stop (${res.status})`);
@@ -95,8 +98,26 @@ export async function createRoute(routeName: string): Promise<RouteSummary> {
   const res = await fetch(`${API_URL}/routes`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({ route_name: routeName.trim() }),
   });
   if (!res.ok) throw new Error(`Failed to create route (${res.status})`);
   return res.json();
+}
+export async function adminLogin(username: string, password: string) {
+  const res = await fetch(`${API_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) throw new Error("Login failed");
+}
+
+export async function adminLogout() {
+  const res = await fetch(`${API_URL}/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("Logout failed");
 }

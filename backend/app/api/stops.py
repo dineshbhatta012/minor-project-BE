@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_admin
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.routing.congestion import get_congestion
@@ -148,7 +149,12 @@ def _update_stop_in_csv(stop_id: str, lat: float, lng: float) -> None:
 
 
 @router.patch("/{stop_id}", response_model=StopOut)
-def update_stop_coordinates(stop_id: str, payload: StopUpdateRequest, db: Session = Depends(get_db)):
+def update_stop_coordinates(
+    stop_id: str,
+    payload: StopUpdateRequest,
+    _admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     """Update a stop's coordinates in the database, in every stop CSV
     (processed, raw, corrected, verification), and in the in-memory routing
     graph. The geom column is kept in sync automatically by the schema's
@@ -245,7 +251,11 @@ def _add_stop_to_csv(stop_id: str, stop_name: str, lat: float, lng: float, is_in
 
 
 @router.post("", response_model=StopOut)
-def create_stop(payload: StopCreateRequest, db: Session = Depends(get_db)):
+def create_stop(
+    payload: StopCreateRequest,
+    _admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     """Create a new bus stop in the database and append it to all stop CSVs."""
     if not (-90 <= payload.lat <= 90) or not (-180 <= payload.lng <= 180):
         raise HTTPException(

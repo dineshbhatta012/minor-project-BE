@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Body, BackgroundTasks
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_admin
 from app.db.session import get_db
 from app.routing.geo import haversine_km
 from app.routing.graph_builder import refresh_graph
@@ -88,7 +89,13 @@ def get_route(route_id: str, db: Session = Depends(get_db)):
 
 
 @router.delete("/{route_id}/stops/{sequence_no}", response_model=RouteDetailOut)
-def remove_stop_from_route(route_id: str, sequence_no: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def remove_stop_from_route(
+    route_id: str,
+    sequence_no: int,
+    background_tasks: BackgroundTasks,
+    _admin: str = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     """Remove one position from a route's stop sequence. The stop itself
     remains available to other routes; only this route_stops row is deleted.
     The remaining stops are re-numbered and the routing graph is rebuilt."""
@@ -187,6 +194,7 @@ def update_route_stops(
     route_id: str,
     payload: RouteStopsUpdateRequest = Body(...),
     background_tasks: BackgroundTasks = None,
+    _admin: str = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
     """Replace the entire stop sequence for a route. Used for both reordering
@@ -199,8 +207,8 @@ def update_route_stops(
         raise HTTPException(status_code=404, detail=f"Route '{route_id}' not found")
 
     stop_ids = payload.stop_ids
-    if len(stop_ids) < 1:
-        raise HTTPException(status_code=400, detail="A route must have at least one stop.")
+    if len(stop_ids) < 2:
+        raise HTTPException(status_code=400, detail="A route must have at least two stops.")
 
     # Check if all stops exist
     existing_stops = db.execute(
@@ -269,6 +277,7 @@ def update_route_stops(
 @router.post("", response_model=RouteSummaryOut)
 def create_route(
     payload: RouteCreateRequest = Body(...),
+    _admin: str = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     route_name = payload.route_name.strip()
