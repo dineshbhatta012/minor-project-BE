@@ -1,10 +1,5 @@
-# NOTE: your repo root already has a docker-compose.yml (per your earlier
-# project structure). If it already defines a `db` service, merge this into
-# it instead of overwriting — this file exists so you have a known-working
-# reference that matches exactly what data/schema.sql was tested against.
-#
-# Place this at the repo root (sibling to backend/ and data/), then:
-#   docker compose up -d db
+# Local PostGIS database for the Kathmandu Bus Route Finder.
+# Start it with: docker compose up -d db
 
 services:
   db:

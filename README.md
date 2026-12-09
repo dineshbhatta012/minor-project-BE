@@ -1,87 +1,102 @@
 # Kathmandu Bus Route Finder
 
-An interactive transit route planning application for the Kathmandu Valley. This system finds direct or single-transfer routes between ~300 bus stops using a custom Dijkstra algorithm implemented in a FastAPI backend with a PostGIS database, visualised on a Next.js/Leaflet map.
+An interactive transit route planning application for the Kathmandu Valley. The system finds direct or single-transfer routes between ~300 bus stops using a custom Dijkstra implementation in a FastAPI backend with a PostGIS database, visualised on a Next.js/Leaflet map.
 
 ---
 
 ## Prerequisites
 
-Ensure you have the following installed on your system:
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (running, with WSL 2 integration if on Windows)
-- [Python 3.10+](https://www.python.org/downloads/)
-- [Node.js 18+](https://nodejs.org/)
+- Docker Desktop (running)
+- Python 3.10+
+- Node.js 18+
 
 ---
 
-##  Setup & Execution
+## Setup & Execution
 
-### 1. Database Setup (Docker)
+### 1. Database (Docker)
 
-Spin up the PostGIS database container from the repository root:
+From the repository root:
+
 ```bash
 docker compose up -d db
 ```
-*Note: The schema is automatically applied on the first run. To wipe and recreate the database, run `docker compose down -v`.*
-Existing databases need the draft-route migration once:
-`psql -d ktm_bus -f backend/db_init/02_route_drafts.sql`
 
-### 2. Backend Setup (FastAPI)
+The schema is applied automatically on the first run. To wipe and recreate the database, run `docker compose down -v`.
+For an existing database, apply the draft-route migration once:
 
-Navigate to the `backend` folder and configure Python:
+```bash
+psql -d ktm_bus -f backend/db_init/02_route_drafts.sql
+```
+
+### 2. Backend (FastAPI)
 
 ```bash
 cd backend
 
-# Create and activate virtual environment
 python -m venv venv
-# On Windows:
-  
 
-
+# Windows
 venv\Scripts\activate
 
-
-
-# On macOS/Linux:
+# macOS / Linux
 source venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
 
-# Create environment configuration
 cp .env.example .env
 
-# Load cleaner CSV stop/route datasets into database
+# Load the cleaned stop/route datasets into the database
 python scripts/load_data.py
 
-# Run the API server
+# Run the API
 uvicorn app.main:app --reload --port 8000
-
 ```
-- **Interactive Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check:** [http://localhost:8000/health](http://localhost:8000/health)
-.........
-### 3. Frontend Setup (Next.js)
 
-Navigate to the `frontend` folder and configure React:
+- Interactive docs: http://localhost:8000/docs
+- Health check: http://localhost:8000/health
+
+### 3. Frontend (Next.js)
 
 ```bash
-cd ../frontend
+cd frontend
 
-# Install packages
 npm install
-
-# Create environment configuration
 cp .env.local.example .env.local
+npm run dev
+```
 
-# Run the development server
- npm run dev
-- **Web App URL:** [http://localhost:3000](http://localhost:3000)
+- Web app: http://localhost:3000
 
 ---
 
-##  Features
+## Updating route data
 
-- **Map Selection:** Select origin/destination bus stops directly by clicking markers on the interactive Leaflet map ("Set as From" / "Set as To").
-- **Smart Pathfinding:** Uses an in-memory Dijkstra graph model with configurable transfer penalties to discourage excessive bus transfers.
-- **Road-Following Polyline:** Real-road geometry fetched dynamically from OSRM to render accurate routes rather than straight lines.
+The API reads stops/routes from Postgres and caches the routing graph in memory at startup.
+After changing the CSVs and reloading them with `backend/scripts/load_data.py`, rebuild the graph:
+
+```bash
+curl -X POST http://localhost:8000/admin/refresh-graph
+```
+
+Otherwise the running API keeps serving the previous stop sequences.
+
+---
+
+## Tests
+
+```bash
+cd backend
+pytest
+```
+
+---
+
+## Features
+
+- **Map selection:** choose origin/destination by clicking bus stops on the Leaflet map.
+- **Smart pathfinding:** in-memory Dijkstra over a route-expanded graph with a configurable transfer penalty.
+- **Walking transfers:** nearby stops (within 200 m) are connected by walk edges.
+- **Road-following polylines:** real geometry fetched from OSRM instead of straight lines.
+- **Congestion overlay:** stops and legs are coloured by congestion score (visualisation only).
+- **Admin mode:** session-based login for adding/editing stops, routes, and stop sequences.

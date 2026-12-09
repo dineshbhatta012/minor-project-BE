@@ -59,9 +59,8 @@ def search_route(payload: RouteSearchRequest, db: Session = Depends(get_db)):
                     if find_direct_route_bfs(graph_data, o, d) is not None:
                         o_data = graph_data.stops_by_id[o]
                         d_data = graph_data.stops_by_id[d]
-                        # Score is the sum of distance from origin to candidate origin + distance from candidate dest to dest.
-                        # Wait, user prompt: "selct the bus stop which has lowest distance to the destination bus stop"
-                        # For origin candidate, it's haversine_km(o, dest_id). We can minimize this sum.
+                        # Prefer the candidate stop pair whose stops lie closest to the
+                        # requested destination, keeping the added walk legs short.
                         score = haversine_km(o_data["lat"], o_data["lng"], dest_lat, dest_lng) + \
                                 haversine_km(d_data["lat"], d_data["lng"], dest_lat, dest_lng)
                         if score < min_score:

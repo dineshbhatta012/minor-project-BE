@@ -4,7 +4,6 @@ import { Fragment, useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Polyline, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import { RouteSearchResult, Stop } from "@/types/route";
-import { Place } from "@/lib/geocode";
 import { getCongestionColor, CONGESTION_COLORS } from "@/lib/congestion";
 
 // Kathmandu Valley center, used as the default map view.
@@ -52,17 +51,6 @@ const USER_LOCATION_ICON = L.divIcon({
   html: `<div style="width:16px;height:16px;border-radius:50%;background:#777776;border:3px solid #fff;box-shadow:0 0 0 3px rgba(119,119,118,0.4);"></div>`,
   iconSize: [16, 16],
   iconAnchor: [8, 8],
-});
-
-const PLACE_PIN_ICON = L.divIcon({
-  className: "",
-  html: `<div style="position:relative;width:28px;height:34px;">
-    <div style="position:absolute;left:4px;top:0;width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#777776;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>
-    <div style="position:absolute;left:9px;top:5px;width:10px;height:10px;border-radius:50%;background:#fff;"></div>
-  </div>`,
-  iconSize: [28, 34],
-  iconAnchor: [14, 32],
-  tooltipAnchor: [0, -30],
 });
 
 // Matches a route-path coordinate back to the nearest known stop (within

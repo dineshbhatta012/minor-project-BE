@@ -40,8 +40,7 @@ data/
 ```bash
    python scripts/clean_data.py \
        --raw-dir data/raw \
-       --out-dir data/processed \
-       --config scripts/config.yaml   # optional
+       --out-dir data/processed
 ```
 
 2. **`scripts/validate_clean.py`** — integrity checks on `processed/*.csv`,
@@ -94,7 +93,7 @@ PostgreSQL 16.14 + PostGIS 3.4.2 instance via `import.sql`.
   - `routes.total_stops` vs. actual `route_stops` count: **0 mismatches**
   - `stops` rows missing `geom`: **0**
 
-  See `processed/README.md` and `report_v4.md` for the full audit trail.
+  See `processed/README.md` and `processed/report.md` for the full audit trail.
 
 **Fare rules** — 5 distance bands, confirmed non-overlapping (enforced by
 the `EXCLUDE USING gist` constraint) and correctly computed as
